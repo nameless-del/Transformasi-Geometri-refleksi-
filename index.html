@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Animasi Refleksi Web Statis (Hover Interaktif)</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            background-color: #f4f4f9;
+            padding: 20px;
+            gap: 20px;
+            margin: 0;
+            height: 100vh;
+            box-sizing: border-box;
+        }
+        
+        .panel-kontrol {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            width: 320px;
+            flex-shrink: 0;
+            overflow-y: auto;
+        }
+        .grup-input {
+            margin-bottom: 12px;
+        }
+        .grup-input label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            font-size: 13px;
+        }
+        .grup-koordinat {
+            display: flex;
+            gap: 10px;
+        }
+        .grup-koordinat input {
+            width: 50%;
+            padding: 8px;
+            box-sizing: border-box;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        .btn-terapkan {
+            width: 100%;
+            padding: 12px;
+            background-color: #28a745;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            margin-top: 10px;
+            margin-bottom: 20px;
+        }
+        .btn-terapkan:hover {
+            background-color: #218838;
+        }
+
+        .kontrol-arah {
+            text-align: center;
+            padding-top: 15px;
+            border-top: 2px dashed #ccc;
+        }
+        .d-pad {
+            display: grid;
+            grid-template-columns: 70px 70px 70px;
+            grid-template-rows: 45px 45px 45px;
+            gap: 5px;
+            justify-content: center;
+            margin-top: 10px;
+        }
+        .d-pad button {
+            cursor: pointer;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-weight: bold;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+        }
+        .d-pad button:hover {
+            background-color: #0056b3;
+        }
+        .btn-atas { grid-column: 2; grid-row: 1; }
+        .btn-kiri { grid-column: 1; grid-row: 2; }
+        .btn-kanan { grid-column: 3; grid-row: 2; }
+        .btn-bawah { grid-column: 2; grid-row: 3; }
+
+        .wadah-kanvas {
+            flex-grow: 1;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            border: 1px solid #ccc;
+            overflow: auto; 
+            position: relative;
+        }
+        canvas {
+            display: block; 
+            cursor: crosshair; /* Ubah kursor jadi tanda plus agar presisi */
+        }
+    </style>
+</head>
+<body>
+
+    <div class="panel-kontrol">
+        <h3 style="margin-top: 0; margin-bottom: 10px;">Pengaturan Kanvas</h3>
+        
+        <div class="grup-koordinat" style="margin-bottom: 15px;">
+            <div style="width: 50%;">
+                <label>Batas X</label>
+                <input type="number" id="inputBatasX" value="8">
+            </div>
+            <div style="width: 50%;">
+                <label>Batas Y</label>
+                <input type="number" id="inputBatasY" value="8">
+            </div>
+        </div>
+
+        <h3 style="margin-top: 0; margin-bottom: 10px; border-top: 2px dashed #ccc; padding-top: 15px;">Titik Koordinat Objek</h3>
+
+        <div class="grup-input">
+            <label>Titik 1 (X, Y)</label>
+            <div class="grup-koordinat">
+                <input type="number" id="t1x" value="-4" placeholder="X">
+                <input type="number" id="t1y" value="1" placeholder="Y">
+            </div>
+        </div>
+        <div class="grup-input">
+            <label>Titik 2 (X, Y)</label>
+            <div class="grup-koordinat">
+                <input type="number" id="t2x" value="-2" placeholder="X">
+                <input type="number" id="t2y" value="1" placeholder="Y">
+            </div>
+        </div>
+        <div class="grup-input">
+            <label>Titik 3 (X, Y)</label>
+            <div class="grup-koordinat">
+                <input type="number" id="t3x" value="-2" placeholder="X">
+                <input type="number" id="t3y" value="3" placeholder="Y">
+            </div>
+        </div>
+        <div class="grup-input">
+            <label>Titik 4 (X, Y)</label>
+            <div class="grup-koordinat">
+                <input type="number" id="t4x" value="-4" placeholder="X">
+                <input type="number" id="t4y" value="3" placeholder="Y">
+            </div>
+        </div>
+
+        <button class="btn-terapkan" onclick="terapkanPengaturan()">Terapkan Bentuk</button>
+
+        <div class="kontrol-arah">
+            <h3 style="margin-bottom: 5px;">Gerakkan Objek</h3>
+            <div class="d-pad">
+                <button class="btn-atas" onclick="gerak(0, 1)">Atas</button>
+                <button class="btn-kiri" onclick="gerak(-1, 0)">Kiri</button>
+                <button class="btn-kanan" onclick="gerak(1, 0)">Kanan</button>
+                <button class="btn-bawah" onclick="gerak(0, -1)">Bawah</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="wadah-kanvas">
+        <canvas id="kanvasAnimasi"></canvas>
+    </div>
+
+    <script>
+        var kanvas = document.getElementById("kanvasAnimasi");
+        var ctx = kanvas.getContext("2d");
+        
+        var batasX = 8;
+        var batasY = 8;
+        var ukuranSatuPetak = 40; 
+
+        var titik1 = [-4, 1];
+        var titik2 = [-2, 1];
+        var titik3 = [-2, 3];
+        var titik4 = [-4, 3];
+
+        var geserX = 0;
+        var geserY = 0;
+
+        // =====================================================================
+        // VARIABEL BARU UNTUK SENSOR MOUSE
+        // Menyimpan posisi kursor saat ini. Jika -100 berarti kursor ada di luar.
+        // =====================================================================
+        var posisiMouseX = -100;
+        var posisiMouseY = -100;
+
+        // Mendeteksi pergerakan mouse di atas kanvas
+        kanvas.addEventListener('mousemove', function(event) {
+            var kotakKanvas = kanvas.getBoundingClientRect();
+            posisiMouseX = event.clientX - kotakKanvas.left;
+            posisiMouseY = event.clientY - kotakKanvas.top;
+            perbaruiLayar(); // Gambar ulang layar saat mouse bergerak
+        });
+
+        // Menghilangkan tooltip saat mouse keluar dari area kanvas
+        kanvas.addEventListener('mouseout', function() {
+            posisiMouseX = -100;
+            posisiMouseY = -100;
+            perbaruiLayar();
+        });
+
+        function terapkanPengaturan() {
+            batasX = parseInt(document.getElementById("inputBatasX").value);
+            batasY = parseInt(document.getElementById("inputBatasY").value);
+            
+            titik1 = [parseInt(document.getElementById("t1x").value), parseInt(document.getElementById("t1y").value)];
+            titik2 = [parseInt(document.getElementById("t2x").value), parseInt(document.getElementById("t2y").value)];
+            titik3 = [parseInt(document.getElementById("t3x").value), parseInt(document.getElementById("t3y").value)];
+            titik4 = [parseInt(document.getElementById("t4x").value), parseInt(document.getElementById("t4y").value)];
+            
+            geserX = 0;
+            geserY = 0;
+            perbaruiLayar(); 
+        }
+
+        function gerak(ubahX, ubahY) {
+            geserX = geserX + ubahX;
+            geserY = geserY + ubahY;
+            perbaruiLayar();
+        }
+
+        function hitungLayarX(x) {
+            return (x + batasX) * ukuranSatuPetak;
+        }
+
+        function hitungLayarY(y) {
+            return (batasY - y) * ukuranSatuPetak; 
+        }
+
+        function gambarBentukKustom(kumpulanTitik, warnaCangkang, warnaIsi, label) {
+            ctx.beginPath();
+            for (var i = 0; i < kumpulanTitik.length; i++) {
+                var layarX = hitungLayarX(kumpulanTitik[i][0]);
+                var layarY = hitungLayarY(kumpulanTitik[i][1]);
+
+                if (i === 0) {
+                    ctx.moveTo(layarX, layarY);
+                } else {
+                    ctx.lineTo(layarX, layarY);
+                }
+            }
+            
+            ctx.closePath();
+            ctx.fillStyle = warnaIsi;
+            ctx.fill();
+            
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = warnaCangkang;
+            ctx.stroke();
+
+            // GAMBAR TITIK SUDUT KECIL (Agar tahu di mana area hover-nya)
+            for (var j = 0; j < kumpulanTitik.length; j++) {
+                var titikX = hitungLayarX(kumpulanTitik[j][0]);
+                var titikY = hitungLayarY(kumpulanTitik[j][1]);
+                
+                ctx.beginPath();
+                ctx.arc(titikX, titikY, 4, 0, 2 * Math.PI); // Radius 4 pixel
+                ctx.fillStyle = warnaCangkang;
+                ctx.fill();
+            }
+
+            ctx.fillStyle = warnaCangkang;
+            ctx.font = "bold 13px Arial";
+            ctx.textAlign = "center";
+            var labelX = kumpulanTitik[0][0];
+            var labelY = kumpulanTitik[0][1];
+            var teksLabel = label + " (" + labelX + ", " + labelY + ")";
+            ctx.fillText(teksLabel, hitungLayarX(labelX), hitungLayarY(labelY) + 20);
+        }
+
+        // =====================================================================
+        // FUNGSI BARU: MENGGAMBAR TOOLTIP JIKA MOUSE MENYENTUH TITIK
+        // =====================================================================
+        function cekHoverTitik(kumpulanTitik, namaBentuk) {
+            for (var i = 0; i < kumpulanTitik.length; i++) {
+                var xAsli = kumpulanTitik[i][0];
+                var yAsli = kumpulanTitik[i][1];
+                
+                var titikLayarX = hitungLayarX(xAsli);
+                var titikLayarY = hitungLayarY(yAsli);
+
+                // Menghitung jarak mouse dengan titik sudut menggunakan rumus Pythagoras
+                var jarakX = posisiMouseX - titikLayarX;
+                var jarakY = posisiMouseY - titikLayarY;
+                var jarakTotal = Math.sqrt((jarakX * jarakX) + (jarakY * jarakY));
+
+                // Jika kursor berada dalam radius 10 pixel dari titik
+                if (jarakTotal <= 10) {
+                    
+                    // 1. Gambar lingkaran kuning/oranye menyala di titik tersebut
+                    ctx.beginPath();
+                    ctx.arc(titikLayarX, titikLayarY, 8, 0, 2 * Math.PI);
+                    ctx.fillStyle = "orange";
+                    ctx.fill();
+                    ctx.strokeStyle = "black";
+                    ctx.stroke();
+
+                    // 2. Siapkan Teks Tooltip
+                    // Menggunakan format string manual sesuai pesanan
+                    var nomorTitik = i + 1;
+                    var teksInformasi = namaBentuk + " - Titik " + nomorTitik + " (" + xAsli + ", " + yAsli + ")";
+
+                    // 3. Gambar Kotak Latar Belakang Teks
+                    ctx.font = "bold 12px Arial";
+                    var lebarTeks = ctx.measureText(teksInformasi).width;
+                    
+                    ctx.fillStyle = "rgba(255, 255, 200, 0.95)"; // Warna kuning pucat
+                    // Menggambar kotak (X, Y, Lebar, Tinggi)
+                    ctx.fillRect(titikLayarX + 12, titikLayarY - 25, lebarTeks + 16, 22);
+                    ctx.strokeStyle = "black";
+                    ctx.strokeRect(titikLayarX + 12, titikLayarY - 25, lebarTeks + 16, 22);
+
+                    // 4. Tulis Teks di dalam kotak
+                    ctx.fillStyle = "black";
+                    ctx.textAlign = "left"; // Ubah perataan teks ke kiri khusus untuk kotak ini
+                    ctx.fillText(teksInformasi, titikLayarX + 20, titikLayarY - 14);
+                }
+            }
+        }
+
+        function perbaruiLayar() {
+            kanvas.width = batasX * 2 * ukuranSatuPetak;
+            kanvas.height = batasY * 2 * ukuranSatuPetak;
+
+            ctx.clearRect(0, 0, kanvas.width, kanvas.height);
+
+            // --- MENGGAMBAR GRID DAN ANGKA ---
+            ctx.font = "12px Arial";
+            ctx.fillStyle = "gray";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+
+            ctx.strokeStyle = "#e0e0e0";
+            ctx.lineWidth = 1;
+            
+            for (var i = -batasX; i <= batasX; i++) {
+                var x = hitungLayarX(i);
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, kanvas.height); ctx.stroke();
+                if (i !== 0) ctx.fillText(i, x, hitungLayarY(0) + 18);
+            }
+            
+            for (var j = -batasY; j <= batasY; j++) {
+                var y = hitungLayarY(j);
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(kanvas.width, y); ctx.stroke();
+                if (j !== 0) ctx.fillText(j, hitungLayarX(0) - 18, y);
+            }
+            
+            ctx.fillText("0", hitungLayarX(0) - 12, hitungLayarY(0) + 18);
+
+            ctx.strokeStyle = "black";
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(hitungLayarX(0), 0); ctx.lineTo(hitungLayarX(0), kanvas.height); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0, hitungLayarY(0)); ctx.lineTo(kanvas.width, hitungLayarY(0)); ctx.stroke();
+
+            // --- ARRAY KOORDINAT ASLI & BAYANGAN ---
+            var arrayTitikAsli = [
+                [titik1[0] + geserX, titik1[1] + geserY],
+                [titik2[0] + geserX, titik2[1] + geserY],
+                [titik3[0] + geserX, titik3[1] + geserY],
+                [titik4[0] + geserX, titik4[1] + geserY]
+            ];
+
+            var arrayTitikBayangan = [
+                [-(titik1[0] + geserX), titik1[1] + geserY],
+                [-(titik2[0] + geserX), titik2[1] + geserY],
+                [-(titik3[0] + geserX), titik3[1] + geserY],
+                [-(titik4[0] + geserX), titik4[1] + geserY]
+            ];
+
+            // --- 1. GAMBAR BENTUKNYA DULU ---
+            gambarBentukKustom(arrayTitikAsli, "blue", "rgba(100, 150, 255, 0.5)", "ASLI");
+            gambarBentukKustom(arrayTitikBayangan, "red", "rgba(255, 100, 100, 0.5)", "BAYANGAN");
+
+            // --- 2. CEK SENSOR HOVER DI ATAS GAMBAR ---
+            // Fungsi ini dipanggil di paling akhir agar kotak informasi digambar
+            // menimpa/berada di lapisan paling atas dari gambar kotaknya.
+            cekHoverTitik(arrayTitikAsli, "Objek Asli");
+            cekHoverTitik(arrayTitikBayangan, "Bayangan");
+        }
+
+        window.onload = perbaruiLayar;
+
+    </script>
+</body>
+</html>
